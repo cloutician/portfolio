@@ -552,9 +552,13 @@ body.is-loaded .hero-scroll { transition-delay: 620ms; }
   color: var(--blue);
 }
 
+.section-heading h2,
+.toolkit-heading h2 {
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
+}
+
 .section-heading h2 {
   margin: 0;
-  font-size: clamp(3rem, 5.7vw, 5.5rem);
   font-weight: 500;
   line-height: 0.9;
   letter-spacing: -0.035em;
@@ -587,12 +591,6 @@ body.is-loaded .hero-scroll { transition-delay: 620ms; }
   overflow: hidden;
   pointer-events: none;
   white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  #work-title .scramble-word {
-    display: block;
-  }
 }
 
 .section-count {
@@ -2985,7 +2983,6 @@ body.is-loaded .hero-scroll { transition-delay: 620ms; }
 
 .toolkit-heading h2 {
   margin: 0;
-  font-size: clamp(2.25rem, 4.5vw, 4rem);
   font-weight: 500;
   line-height: 1.05;
   letter-spacing: -0.045em;
@@ -3128,7 +3125,7 @@ body.is-loaded .hero-scroll { transition-delay: 620ms; }
 .contact-section h2 {
   margin: 0 0 clamp(2.5rem, 5vw, 4.5rem);
   max-width: 12ch;
-  font-size: clamp(2.9rem, 6.2vw, 6.25rem);
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
   font-weight: 500;
   line-height: 0.9;
   letter-spacing: -0.035em;
@@ -3482,7 +3479,6 @@ body.is-loaded .hero-scroll { transition-delay: 620ms; }
   }
 
   .section-heading h2 {
-    font-size: clamp(3.15rem, 14vw, 4.35rem);
     line-height: 0.9;
   }
 
