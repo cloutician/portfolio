@@ -2,7 +2,7 @@ import { createWormLensWebGLRenderer } from "./worm-lens-webgl.js";
 import { lensDragGain, resistLensDrag, unresistLensDrag, advanceLensReturn } from "./worm-lens-drag.js";
 import { PreviewAssetQueue, yieldPreviewWork, enqueuePreviewPreparation, createPreviewThumbnail } from "./preview-assets.js";
 import { InteractionHaptics } from "./interaction-haptics.js";
-import { heroes, scheduledHeroIndex, heroFrame } from "./hero-rotation.js";
+import { heroes, scheduledHeroIndex, heroFrame, heroPixelRatio } from "./hero-rotation.js";
 
 const previewAssets = new PreviewAssetQueue();
 const switchCompletion = 90;
@@ -2746,7 +2746,6 @@ function fallbackToCanvas(event) {
 function drawHero(time) {
   if (!currentHero) return;
   const { scene, id } = currentHero;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = hero.clientWidth;
   const height = hero.clientHeight;
   const { offsetWidth: w, offsetHeight: h, offsetLeft: x, offsetTop: y } = heroField;
@@ -2760,6 +2759,7 @@ function drawHero(time) {
   const right = Math.min(width, Math.ceil(centreX + frame.right));
   const top = Math.max(0, Math.floor(centreY - frame.top));
   const bottom = Math.min(height, Math.ceil(centreY + frame.bottom));
+  const dpr = heroPixelRatio(id, window.devicePixelRatio || 1, right - left, bottom - top);
   const pixelsX = Math.round((right - left) * dpr);
   const pixelsY = Math.round((bottom - top) * dpr);
   if (heroCanvas.width !== pixelsX || heroCanvas.height !== pixelsY) {
@@ -2814,7 +2814,7 @@ function drawHero(time) {
     scene.drawField(ctx, size, currentHero.elapsed, dx, dy, dpr, heroPointerInside, seconds);
     ctx.restore();
   }
-  positionReticle(pointerX, pointerY, dpr);
+  positionReticle(pointerX, pointerY, Math.min(dpr, 2));
 }
 
 function drawProjectScene(time) {

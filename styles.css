@@ -3098,39 +3098,57 @@ button {
 }
 
 .toolkit-toggle {
+  position: relative;
+  --track-width: 2.375rem;
+  --track-height: 1.375rem;
+  --thumb-inset: 0.25rem;
   min-height: 2.75rem;
   cursor: pointer;
 }
 
 .toolkit-toggle input {
-  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
   cursor: inherit;
   margin: 0;
-  padding: 3px;
-  width: 2.35rem;
-  border: 1px solid #868680;
+}
+
+.toolkit-track {
+  position: relative;
+  pointer-events: none;
+  width: var(--track-width);
+  height: var(--track-height);
+  box-shadow: inset 0 0 0 1px #868680;
   border-radius: 2rem;
   transition: background-color 180ms ease;
 }
 
-.toolkit-toggle input::before {
+.toolkit-track::before {
   content: "";
-  display: block;
-  width: 0.85rem;
-  height: 0.85rem;
+  position: absolute;
+  inset: var(--thumb-inset) auto var(--thumb-inset) var(--thumb-inset);
+  width: calc(var(--track-height) - 2 * var(--thumb-inset));
   border-radius: 50%;
   background: #575752;
   transition: transform 200ms var(--ease);
 }
 
-.toolkit-toggle input:checked {
-  background: var(--black);
-  border-color: var(--black);
+.toolkit-toggle input:focus-visible + .toolkit-track {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 
-.toolkit-toggle input:checked::before {
+.toolkit-toggle input:checked + .toolkit-track {
+  background: var(--black);
+  box-shadow: none;
+}
+
+.toolkit-toggle input:checked + .toolkit-track::before {
   background: var(--lime);
-  transform: translateX(calc(1.5rem - 8px));
+  transform: translateX(calc(var(--track-width) - var(--track-height)));
 }
 
 #toolkit-levels {

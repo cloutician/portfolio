@@ -14,36 +14,51 @@ export function scheduledHeroIndex(now = Date.now()) {
   return Math.floor(now / heroIntervalMs) % heroes.length;
 }
 
+// Keep Glyph's fine circuitry at native phone resolution. On larger canvases
+// limit extra work to 2.5 megapixels without reducing the original 2x quality.
+export function heroPixelRatio(id, pixelRatio, width, height) {
+  if (id !== "glyph" || pixelRatio <= 2) return Math.min(pixelRatio, 2);
+  return Math.min(pixelRatio, 4, Math.max(2, Math.sqrt(2_500_000 / (width * height))));
+}
+
+// The field can extend behind the heading. Fit the solid parts into the
+// space above it, leaving only the outer traces and glow in the margins.
+function stackedFrame(w, h, space, size, { rise, drop, inset = 12, edge, top = edge, bottom = edge }) {
+  const artHeight = size * (rise + drop);
+  const gap = Math.max(inset, (space - artHeight) * 0.34);
+  const offsetY = gap + size * rise - h / 2;
+  const offsetX = Math.max(0, Math.min(w / 2 - size * edge, (artHeight - space) * 1.6));
+  return { size, offsetX, offsetY, left: size * edge, right: size * edge,
+    top: size * top, bottom: size * bottom };
+}
+
 // Allocate only the visible part of each scene, including its faded edges.
 export function heroFrame(id, w, h, width, spaceAboveCopy = h) {
+  const stacked = w > width * 0.6;
   if (id === "traces") {
-    const stacked = w > width * 0.6;
     const room = stacked ? Math.max(spaceAboveCopy, Math.min(h * 0.54, w * 0.41)) : h;
     const shift = stacked ? Math.min(w * 0.25, (room - spaceAboveCopy) * 1.5) : 0;
     const size = Math.min(w * 1.13, room * 1.10);
     // Spread the specimen along the free axis without stretching the canvas.
-    const span = Math.max(size, Math.min((w - 2 * shift) * 1.06, size * 1.82));
+    const span = Math.max(size, Math.min((w - 2 * shift) * 1.02, size * 1.20));
     return {
       size, spread: span / size, offsetX: stacked ? shift : w * 0.03, offsetY: (room - h) / 2,
       left: span * 0.55, right: span * 0.55, top: size * 0.46, bottom: size * 0.46,
     };
   }
-  if ((id === "glyph" || id === "contours-ii") && w > width * 0.6) {
-    // The stacked field can extend behind the text. Fit the visible artwork
-    // above the copy, allowing the faint outer grid into the margins.
-    const chip = id === "glyph";
-    const size = chip
-      ? Math.min(w * 1.04, Math.max(h * 0.65, spaceAboveCopy * 1.27))
-      : Math.min(w * 0.79, Math.max(h * 0.60, spaceAboveCopy * 1.09));
-    const artHeight = size * (chip ? 0.70 : 0.82);
-    const inset = Math.max(chip ? 16 : 12, (spaceAboveCopy - artHeight) * 0.34);
-    // The chip rises 29% above its origin, the fully warped summit 39%.
-    const offsetY = inset + size * (chip ? 0.29 : 0.39) - h / 2;
-    // In a very short window, use the space beside the first name.
-    const edge = size * (chip ? 0.52 : 0.73);
-    const offsetX = Math.max(0, Math.min(w / 2 - edge, (artHeight - spaceAboveCopy) * 1.6));
-    return { size, offsetX, offsetY, left: edge, right: edge,
-      top: size * (chip ? 0.42 : 0.60), bottom: size * (chip ? 0.52 : 0.66) };
+  if (stacked && id === "glyph") {
+    const size = Math.min(w * 1.05, Math.max(h * 0.70, spaceAboveCopy * 1.33));
+    return stackedFrame(w, h, spaceAboveCopy, size,
+      { rise: 0.29, drop: 0.41, inset: 14, edge: 0.52, top: 0.42 });
+  }
+  if (stacked && id === "lenses-iii") {
+    const size = Math.min(w, h * 1.06, Math.max(h * 0.58, spaceAboveCopy * 1.16));
+    return stackedFrame(w, h, spaceAboveCopy, size, { rise: 0.39, drop: 0.36, edge: 0.62 });
+  }
+  if (stacked && id === "contours-ii") {
+    const size = Math.min(w * 0.79, Math.max(h * 0.60, spaceAboveCopy * 1.09));
+    return stackedFrame(w, h, spaceAboveCopy, size,
+      { rise: 0.39, drop: 0.43, edge: 0.73, top: 0.60, bottom: 0.66 });
   }
   if (id === "flow-gpu") {
     const height = Math.min(h * 0.91, w * 1.14);
