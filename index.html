@@ -38,44 +38,62 @@
         <a href="#toolkit" data-nav="toolkit">Toolkit</a>
         <a href="#contact" data-nav="contact">Contact</a>
       </nav>
-      <span class="header-note"><i aria-hidden="true"></i> Available for work</span>
+      <a class="header-note" href="#contact"><i aria-hidden="true"></i> Available for work</a>
     </header>
 
     <main id="main">
       <section class="hero" id="top" aria-labelledby="hero-title">
         <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
-        <span class="hero-sidelabel" aria-hidden="true">Portfolio &mdash; MMXXVI</span>
-
+        <div class="hero-field" aria-hidden="true"></div>
         <div class="hero-copy">
-          <p class="hero-badge"><i aria-hidden="true"></i> ML engineer / Software developer</p>
+          <p class="hero-badge">ML engineer <span>/</span> Software developer</p>
           <h1 class="hero-title" id="hero-title">
             <span class="mask"><span class="mask-inner">George</span></span>
-            <span class="hero-surname">Onyemenam</span>
+            <span class="mask"><span class="mask-inner">Onyemenam<span class="hero-accent" aria-hidden="true">.</span></span></span>
           </h1>
           <p class="hero-intro">
-            I build software that finds useful information in images. WormProfiler turns
-            planarian camera captures into measurements. Touchline tracks football players and
-            maps broadcast footage onto a pitch. I also build mobile apps and
-            <span class="hero-accent">cloud infrastructure</span>, and occasionally take apart Android games
-            to see how they work.
+            I build software in Python and C++, specialising in machine learning and computer vision.
+            I also use reverse engineering to adapt legacy applications for modern platforms.
           </p>
-        </div>
-
-        <div class="hero-footer">
           <div class="hero-actions">
-            <a class="hero-cta" href="#work-heading" data-magnetic>View case studies <span aria-hidden="true">&#8595;</span></a>
-            <a class="hero-text-link" href="mailto:george.onyemenam@gmail.com?subject=CV%20request%20%E2%80%94%20George%20Onyemenam">Request CV</a>
+            <a href="#work-heading" data-magnetic="0.08">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/>
+                <rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/>
+              </svg>
+              View work
+            </a>
+            <a href="mailto:george.onyemenam@gmail.com?subject=CV%20request%20%E2%80%94%20George%20Onyemenam">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M12 1.5H5A1.5 1.5 0 0 0 3.5 3v14A1.5 1.5 0 0 0 5 18.5h10a1.5 1.5 0 0 0 1.5-1.5V6L12 1.5Zm0 0V6h4.5M7 10h6m-6 4h4"/>
+              </svg>
+              Request CV
+            </a>
           </div>
-          <span class="hero-meta hero-meta-end"><b>Based</b> London, UK</span>
         </div>
-
-        <span class="hero-scroll" aria-hidden="true">Scroll</span>
+        <div class="hero-footer">
+          <span class="hero-location">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/>
+            </svg>
+            London, UK <time id="london-time" aria-label="Time in London"></time>
+          </span>
+          <a class="hero-scroll" href="#work-heading">Scroll</a>
+          <div class="hero-profiles">
+            <a href="https://github.com/cloutician" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://www.linkedin.com/in/georgeonyemenam" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          </div>
+        </div>
       </section>
 
       <section class="work-section" id="work" aria-labelledby="work-title">
-        <div class="section-heading" id="work-heading" data-reveal>
+        <div class="section-heading" id="work-heading">
           <p class="section-index">01 &mdash; Work</p>
-          <h2 id="work-title" data-scramble><span class="scramble-word">Selected</span><span class="scramble-word"> projects</span></h2>
+          <h2 id="work-title" data-scramble data-reveal><span class="scramble-word">Selected</span><span class="scramble-word"> projects</span></h2>
+          <a class="work-profile-link" href="https://github.com/cloutician" target="_blank" rel="noopener noreferrer" aria-label="View my GitHub profile (opens in a new tab)">
+            <img src="/assets/brand/github-mark.svg" width="18" height="18" alt="">
+            <span>On GitHub</span>
+          </a>
         </div>
 
         <div class="work-layout" data-reveal>
@@ -438,8 +456,8 @@
         <article class="project-evidence" id="project-evidence" aria-live="polite" data-reveal>
           <div class="evidence-intro">
             <p class="evidence-eyebrow" id="evidence-eyebrow">01 / Chimeric planarian analysis / ilastik</p>
-            <h3 id="evidence-title">Following donor tissue through a living planarian chimera.</h3>
-            <p id="evidence-summary">WormProfiler is an end-to-end imaging pipeline for cross-strain Schmidtea polychroa transplantation experiments. It crops each 26 MP capture to the worm region so Ilastik can process it efficiently, uses pigmentation contrast to separate donor tissue, host tissue, eyes, and background, validates donor masks against hand-drawn ground truth, then measures graft area, position, shape, confidence, and change over time.</p>
+            <h3 id="evidence-title">Tracking donor tissue in living planarians.</h3>
+            <p id="evidence-summary">After a transplant between two strains of Schmidtea polychroa, differences in pigmentation help distinguish donor tissue from its host. WormProfiler crops each image, classifies pixels with ilastik and measures the graft’s size, shape and position over time. I checked the predicted masks against hand-drawn outlines.</p>
           </div>
           <dl class="evidence-metrics" id="evidence-metrics" aria-label="Project evidence"></dl>
           <figure class="evidence-media" id="evidence-media" hidden>
@@ -453,15 +471,16 @@
 
       <section class="about-section" id="about" aria-labelledby="about-title">
         <div class="about-head" data-reveal>
-          <p class="section-index" id="about-title">02 &mdash; About</p>
+          <h2 class="section-index" id="about-title">02 &mdash; About</h2>
         </div>
         <div class="about-body">
           <div class="about-copy" data-reveal>
-            <p>
-              I’m George Onyemenam, a London-based developer working across scientific imaging
-              and computer vision. I build the whole path from model integration and data
-              pipelines to the interface people use, then support it with mobile and cloud systems.
-            </p>
+            <p>I’m George, a machine learning engineer and software developer based in London.</p>
+            <p>My work in computer vision focuses on image segmentation, object tracking,
+              camera calibration and 3D reconstruction.</p>
+            <p>I also develop Android applications, reverse engineer legacy software and
+              manage cloud infrastructure on AWS.</p>
+            <p>Away from the screen, I read and practise archery.</p>
           </div>
           <ul class="about-capabilities" data-reveal>
             <li><span class="cap-index">01</span><span class="cap-name">Segmentation &amp; morphometrics</span></li>
@@ -478,16 +497,20 @@
             <p class="section-index">03 &mdash; Toolkit</p>
             <h2 id="toolkit-title">Languages &amp; tools.</h2>
           </div>
-          <a class="toolkit-profile-link" href="https://github.com/cloutician" target="_blank" rel="noopener noreferrer" aria-label="View my GitHub profile (opens in a new tab)">
-            <img src="/assets/brand/github-mark.svg" width="18" height="18" alt="">
-            <span>On GitHub</span>
-          </a>
+          <label class="toolkit-toggle"><input type="checkbox" id="show-levels" role="switch" aria-controls="toolkit-levels">Show proficiency</label>
+        </div>
+        <div id="toolkit-levels" aria-hidden="true">
+          <span data-proficiency="d">Strongest</span>
+          <span data-proficiency="s">Proficient</span>
+          <span data-proficiency="y">Familiar</span>
+          <span data-proficiency="r">Learning</span>
         </div>
         <div class="toolkit-grid">
           <article class="toolkit-group" data-reveal>
             <h3><span aria-hidden="true">01</span> Languages</h3>
             <ul class="toolkit-tools" aria-label="Programming languages">
               <li data-proficiency="d"><img src="/assets/toolkit/cplusplus.svg" width="22" height="22" loading="lazy" alt="">C++</li>
+              <li data-proficiency="y"><img src="/assets/toolkit/csharp.svg" width="22" height="22" loading="lazy" alt="">C#</li>
               <li data-proficiency="d"><img src="/assets/toolkit/python.svg" width="22" height="22" loading="lazy" alt="">Python</li>
               <li data-proficiency="s"><img src="/assets/toolkit/kotlin.svg" width="22" height="22" loading="lazy" alt="">Kotlin</li>
               <li data-proficiency="s"><img src="/assets/toolkit/typescript.svg" width="22" height="22" loading="lazy" alt="">TypeScript</li>
@@ -514,7 +537,7 @@
               <li data-proficiency="s"><img src="/assets/toolkit/android.svg" width="22" height="22" loading="lazy" alt="">Android</li>
               <li data-proficiency="y"><img src="/assets/toolkit/jetpack-compose.svg" width="22" height="22" loading="lazy" alt="">Jetpack Compose</li>
               <li data-proficiency="y"><img src="/assets/toolkit/react.svg" width="22" height="22" loading="lazy" alt="">React</li>
-              <li data-proficiency="s"><img src="/assets/toolkit/threejs.svg" width="22" height="22" loading="lazy" alt="">Three.js</li>
+              <li data-proficiency="d"><img src="/assets/toolkit/threejs.svg" width="22" height="22" loading="lazy" alt="">Three.js</li>
               <li data-proficiency="s"><img src="/assets/toolkit/nodejs.svg" width="22" height="22" loading="lazy" alt="">Node.js</li>
             </ul>
           </article>
@@ -559,11 +582,16 @@
 
       <section class="contact-section" id="contact" aria-labelledby="contact-title">
         <p class="section-index" data-reveal>04 &mdash; Contact</p>
-        <h2 id="contact-title" data-reveal>Building a technical team?<br>Let’s talk.</h2>
-        <a class="contact-mail" href="mailto:george.onyemenam@gmail.com" data-magnetic data-reveal>
-          george.onyemenam@gmail.com
-          <span aria-hidden="true">&#8594;</span>
-        </a>
+        <h2 id="contact-title" data-reveal>Let’s work together<span class="hero-accent">.</span></h2>
+        <div class="contact-address" data-reveal>
+          <a class="contact-mail" href="mailto:george.onyemenam@gmail.com" data-magnetic>george.onyemenam@gmail.com</a>
+          <button class="copy-action" id="copy-email" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>
+            </svg>
+            <span role="status">Copy email</span>
+          </button>
+        </div>
         <div class="contact-links" data-reveal>
           <a class="contact-link-with-icon" href="https://github.com/cloutician" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile, opens in a new tab">
             <img src="/assets/brand/github-mark.svg" width="16" height="16" alt="">

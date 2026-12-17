@@ -2,6 +2,7 @@ import { createWormLensWebGLRenderer } from "./worm-lens-webgl.js";
 import { lensDragGain, resistLensDrag, unresistLensDrag, advanceLensReturn } from "./worm-lens-drag.js";
 import { PreviewAssetQueue, yieldPreviewWork, enqueuePreviewPreparation, createPreviewThumbnail } from "./preview-assets.js";
 import { InteractionHaptics } from "./interaction-haptics.js";
+import { heroes, scheduledHeroIndex, heroFrame } from "./hero-rotation.js";
 
 const previewAssets = new PreviewAssetQueue();
 const switchCompletion = 90;
@@ -16,12 +17,12 @@ const projects = [
     demo: "",
     scene: 0,
     interactive: "worm",
-    desc: "Tracks donor tissue through chimeric planarians, turning longitudinal images into reproducible segmentation and morphometric measurements.",
+    desc: "Measures how donor tissue changes over time in chimeric flatworms.",
     tags: ["Bioimaging", "Segmentation", "Microscopy"],
     evidence: {
       eyebrow: "01 / Chimeric planarian analysis / ilastik",
-      title: "Following donor tissue through a living planarian chimera.",
-      summary: "WormProfiler is an end-to-end imaging pipeline for cross-strain Schmidtea polychroa transplantation experiments. It crops each 26 MP capture to the worm region so Ilastik can process it efficiently, uses pigmentation contrast to separate donor tissue, host tissue, eyes, and background, validates donor masks against hand-drawn ground truth, then measures graft area, position, shape, confidence, and change over time.",
+      title: "Tracking donor tissue in living planarians.",
+      summary: "After a transplant between two strains of Schmidtea polychroa, differences in pigmentation help distinguish donor tissue from its host. WormProfiler crops each image, classifies pixels with ilastik and measures the graft’s size, shape and position over time. I checked the predicted masks against hand-drawn outlines.",
       metrics: [
         ["266", "Source images"],
         ["26 MP", "Per image"],
@@ -40,7 +41,7 @@ const projects = [
       ],
       status: [
         ["Research question", "How donor stem-cell populations expand, regress, or move along the anterior-posterior axis after cross-strain transplantation."],
-        ["Project output", "Two trained Ilastik models, donor ground-truth masks, probability and uncertainty analysis, threshold sweeps, morphometrics, and a reproducible evaluation notebook."],
+        ["Project output", "Two trained ilastik models, donor ground-truth masks, probability and uncertainty analysis, threshold sweeps, morphometrics, and a reproducible evaluation notebook."],
       ],
     },
   },
@@ -53,12 +54,12 @@ const projects = [
     demo: "",
     scene: 1,
     interactive: "touchline",
-    desc: "Moves broadcast football through detection, tracking, camera calibration, and metric pitch projection.",
+    desc: "Tracks players in broadcast footage and maps their positions onto a football pitch.",
     tags: ["Computer vision", "Tracking", "Homography"],
     evidence: {
       eyebrow: "02 / Football vision / Active development",
-      title: "From broadcast footage to frame-linked football tracks.",
-      summary: "Touchline moves a broadcast sequence through detection, tracking, camera calibration, and pitch projection. The retained demo uses a 30-second SoccerNet sequence and keeps every displayed observation tied to its source frame.",
+      title: "Where is each player on the pitch?",
+      summary: "A broadcast camera pans and zooms while the players move. Touchline tracks each player and calibrates the camera to map their position onto a 105 × 68 metre pitch. Scrub through the 30-second SoccerNet clip to see the annotations matched to each frame.",
       metrics: [
         ["750", "Labelled frames"],
         ["25", "Track IDs"],
@@ -230,7 +231,9 @@ const wormSequenceNav = document.querySelector(".worm-sequence-nav");
 let roiDimensions = document.querySelector("#roi-dimensions");
 let wormKey = document.querySelector(".worm-key");
 const hero = document.querySelector(".hero");
-const heroCanvas = document.querySelector("#hero-canvas");
+let heroCanvas = document.querySelector("#hero-canvas");
+const heroField = hero.querySelector(".hero-field");
+const heroCopy = hero.querySelector(".hero-copy");
 const projectStage = document.querySelector(".project-stage");
 const projectCanvas = document.querySelector("#project-canvas");
 const projectModelStage = document.querySelector("#project-model-stage");
@@ -304,10 +307,9 @@ const suspendWormLensDuringScroll = document.documentElement.classList.contains(
 let activeProject = -1;
 let heroPointer = { x: 0.74, y: 0.38 };
 let heroPointerSmooth = { x: 0.74, y: 0.38 };
+let lastHeroFrame = 0;
 let heroPointerInside = false;
-let heroPointerPresence = 0.16;
-let heroSamplerRingPath = null;
-let heroSamplerRingDpr = 0;
+let heroPointerPresence = 0;
 let heroPrecisionPointer = false;
 let heroIsVisible = true;
 let projectIsVisible = true;
@@ -386,21 +388,6 @@ const wormZoomOpacityCache = new WeakMap();
 let wormInteractionWarm = Promise.resolve();
 let wormReadyPromise = null;
 let wormPreparedZoom = { index: -1, promise: null };
-
-const heroContourFoci = [
-  { x: 0.77, y: 0.34, rx: 0.18, ry: 0.13, phase: 0.25 },
-  { x: 0.91, y: 0.66, rx: 0.105, ry: 0.16, phase: 2.1 },
-  { x: 0.57, y: 0.08, rx: 0.12, ry: 0.095, phase: 4.35 },
-];
-
-const heroTrackSeeds = [
-  { id: "07", start: [0.53, 0.72], control: [0.68, 0.54], end: [0.88, 0.58], phase: 0.08, speed: 0.021, color: "200,255,55" },
-  { id: "12", start: [0.62, 0.18], control: [0.79, 0.27], end: [0.94, 0.46], phase: 0.42, speed: 0.017, color: "78,126,255" },
-  { id: "19", start: [0.48, 0.48], control: [0.69, 0.39], end: [1.02, 0.28], phase: 0.7, speed: 0.014, color: "244,243,238" },
-  { id: "24", start: [0.69, 0.87], control: [0.76, 0.64], end: [0.98, 0.72], phase: 0.23, speed: 0.019, color: "200,255,55" },
-  { id: "31", start: [0.43, 0.28], control: [0.65, 0.18], end: [0.86, 0.12], phase: 0.56, speed: 0.016, color: "78,126,255" },
-  { id: "42", start: [0.58, 0.91], control: [0.76, 0.82], end: [1.01, 0.88], phase: 0.84, speed: 0.013, color: "244,243,238" },
-];
 
 // Downsampled metric coordinates from Touchline's verified 50-frame SNGS-021
 // calibration run. Values are metres from pitch centre; no team labels are inferred.
@@ -1559,6 +1546,15 @@ function bindPreviewButtonFeedback(button) {
 bindPreviewButtonFeedback(modelSwitch);
 
 function renderProjects() {
+  // Every project URL has a native scroll target at the same preview, including
+  // on a fresh load. pushState still lets the index switch demos in place.
+  const heading = document.querySelector("#work-heading");
+  for (const project of projects) {
+    const anchor = document.createElement("span");
+    anchor.id = "project-" + project.slug;
+    anchor.className = "project-anchor";
+    heading.append(anchor);
+  }
   projectIndex.classList.toggle("has-two-projects", projects.length === 2);
   projectIndex.innerHTML = projects
     .map((project, index) => {
@@ -1788,6 +1784,45 @@ document.addEventListener("click", (event) => {
     if (trigger === document.activeElement) trigger.blur();
   });
 });
+
+function initCopyEmail() {
+  const button = document.querySelector("#copy-email");
+  const email = document.querySelector(".contact-mail").textContent.trim();
+  const label = button.querySelector("span");
+  const initial = label.textContent;
+  let reset;
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(email);
+    } catch {
+      // Clipboard access can be unavailable on a local Wi-Fi preview.
+      window.prompt(initial, email);
+      return;
+    }
+    clearTimeout(reset);
+    label.textContent = "Copied";
+    reset = setTimeout(() => { label.textContent = initial; }, 1800);
+  });
+}
+
+initCopyEmail();
+
+const showLevels = document.querySelector("#show-levels");
+const levelKey = document.querySelector("#toolkit-levels");
+const levelNames = new Map(Array.from(levelKey.children, item =>
+  [item.dataset.proficiency, item.textContent]));
+function syncToolkitLevels() {
+  levelKey.setAttribute("aria-hidden", String(!showLevels.checked));
+  for (const item of document.querySelectorAll(".toolkit-tools li")) {
+    if (showLevels.checked) {
+      item.dataset.level = levelNames.get(item.dataset.proficiency);
+    } else {
+      delete item.dataset.level;
+    }
+  }
+}
+showLevels.addEventListener("change", syncToolkitLevels);
+syncToolkitLevels();
 
 function projectIndexFromHash() {
   const match = /^#project-(.+)$/.exec(window.location.hash);
@@ -2550,197 +2585,36 @@ function fitCanvas(canvas) {
   return { width, height, dpr };
 }
 
-function heroQuadraticPoint(track, progress, width, height, time) {
-  const inverse = 1 - progress;
-  const x = (
-    inverse * inverse * track.start[0]
-    + 2 * inverse * progress * track.control[0]
-    + progress * progress * track.end[0]
-  ) * width;
-  const y = (
-    inverse * inverse * track.start[1]
-    + 2 * inverse * progress * track.control[1]
-    + progress * progress * track.end[1]
-  ) * height;
-  const drift = Math.sin(progress * Math.PI * 4 + track.phase * 7 + time * 0.34) * height * 0.005;
-  return { x, y: y + drift };
-}
+let heroReticle;
 
-function drawHeroReconstructionPlane(ctx, width, height, dpr, time) {
-  const vanishX = width * (0.78 + Math.sin(time * 0.07) * 0.008);
-  const vanishY = height * (0.19 + Math.cos(time * 0.09) * 0.006);
-  const baseY = height * 0.98;
-  const leftBase = width * 0.32;
-  const rightBase = width * 1.08;
-
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  ctx.lineWidth = 0.55 * dpr;
-
-  for (let index = 0; index <= 9; index += 1) {
-    const ratio = index / 9;
-    const baseX = leftBase + (rightBase - leftBase) * ratio;
-    ctx.beginPath();
-    ctx.moveTo(vanishX, vanishY);
-    ctx.lineTo(baseX, baseY);
-    ctx.strokeStyle = `rgba(78,126,255,${0.035 + Math.abs(ratio - 0.5) * 0.025})`;
-    ctx.stroke();
+function positionReticle(x, y, dpr) {
+  const opacity = heroPrecisionPointer && heroPointerPresence >= 0.025 ? heroPointerPresence : 0;
+  if (!opacity) {
+    if (heroReticle && !heroReticle.hidden) heroReticle.hidden = true;
+    return;
   }
-
-  for (let index = 1; index <= 9; index += 1) {
-    const depth = index / 9;
-    const projected = Math.pow(depth, 1.72);
-    const y = vanishY + (baseY - vanishY) * projected;
-    const left = vanishX + (leftBase - vanishX) * projected;
-    const right = vanishX + (rightBase - vanishX) * projected;
-    ctx.beginPath();
-    ctx.moveTo(left, y);
-    ctx.lineTo(right, y);
-    ctx.strokeStyle = `rgba(78,126,255,${0.025 + depth * 0.055})`;
-    ctx.stroke();
+  if (!heroReticle) {
+    heroReticle = document.createElement("canvas");
+    heroReticle.className = "hero-canvas";
+    heroReticle.setAttribute("aria-hidden", "true");
+    heroReticle.style.cssText = "width:300px;height:300px;will-change:transform,opacity";
+    heroCanvas.after(heroReticle);
   }
-
-  const registrationPoints = [
-    [0.58, 0.78],
-    [0.73, 0.59],
-    [0.88, 0.82],
-    [0.93, 0.38],
-  ];
-  registrationPoints.forEach(([x, y], index) => {
-    const px = width * x;
-    const py = height * y;
-    const radius = (index % 2 ? 2.2 : 1.6) * dpr;
-    ctx.beginPath();
-    ctx.arc(px, py, radius, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(78,126,255,0.42)";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(px, py, radius + 5 * dpr, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(78,126,255,0.12)";
-    ctx.stroke();
-  });
-  ctx.restore();
-}
-
-function drawHeroContours(ctx, width, height, dpr, time, pointerX, pointerY, compact) {
-  const unit = Math.min(width, height);
-  const foci = compact ? heroContourFoci.slice(0, 2) : heroContourFoci;
-  const rings = compact ? 4 : 6;
-  const steps = compact ? 44 : 68;
-
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  ctx.lineJoin = "round";
-
-  foci.forEach((focus, focusIndex) => {
-    const centreX = width * focus.x + Math.sin(time * 0.09 + focus.phase) * unit * 0.008;
-    const centreY = height * focus.y + Math.cos(time * 0.075 + focus.phase) * unit * 0.006;
-
-    for (let ring = 0; ring < rings; ring += 1) {
-      const expansion = 0.69 + ring * 0.135;
-      ctx.beginPath();
-
-      for (let step = 0; step <= steps; step += 1) {
-        const angle = (step / steps) * Math.PI * 2;
-        const temporal = reducedMotion ? 0 : time * (0.075 + focusIndex * 0.012);
-        const contourNoise = 1
-          + Math.sin(angle * 3 + focus.phase + temporal) * 0.047
-          + Math.sin(angle * 7 - focus.phase * 1.7 - temporal * 0.7) * 0.022
-          + Math.cos(angle * 11 + ring * 0.84) * 0.011;
-        let x = centreX + Math.cos(angle) * focus.rx * unit * expansion * contourNoise;
-        let y = centreY + Math.sin(angle) * focus.ry * unit * expansion * contourNoise;
-        const deltaX = pointerX - x;
-        const deltaY = pointerY - y;
-        const distance = Math.max(1, Math.hypot(deltaX, deltaY));
-        const influence = Math.max(0, 1 - distance / (175 * dpr)) * heroPointerPresence;
-        x += deltaX * influence * 0.045;
-        y += deltaY * influence * 0.045;
-
-        if (step === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-
-      ctx.closePath();
-      const isPrimary = ring === 2 && focusIndex === 0;
-      const isDepth = ring === rings - 2;
-      ctx.lineWidth = (isPrimary ? 1.05 : 0.65) * dpr;
-      ctx.strokeStyle = isPrimary
-        ? "rgba(200,255,55,0.24)"
-        : isDepth
-          ? "rgba(78,126,255,0.2)"
-          : `rgba(244,243,238,${0.035 + ring * 0.009})`;
-      ctx.stroke();
-    }
-  });
-  ctx.restore();
-}
-
-function drawHeroCornerMarker(ctx, x, y, dpr, color) {
-  const halfWidth = 5.5 * dpr;
-  const halfHeight = 8 * dpr;
-  const corner = 3 * dpr;
-  ctx.beginPath();
-  ctx.moveTo(x - halfWidth, y - halfHeight + corner);
-  ctx.lineTo(x - halfWidth, y - halfHeight);
-  ctx.lineTo(x - halfWidth + corner, y - halfHeight);
-  ctx.moveTo(x + halfWidth - corner, y - halfHeight);
-  ctx.lineTo(x + halfWidth, y - halfHeight);
-  ctx.lineTo(x + halfWidth, y - halfHeight + corner);
-  ctx.moveTo(x + halfWidth, y + halfHeight - corner);
-  ctx.lineTo(x + halfWidth, y + halfHeight);
-  ctx.lineTo(x + halfWidth - corner, y + halfHeight);
-  ctx.moveTo(x - halfWidth + corner, y + halfHeight);
-  ctx.lineTo(x - halfWidth, y + halfHeight);
-  ctx.lineTo(x - halfWidth, y + halfHeight - corner);
-  ctx.strokeStyle = `rgba(${color},0.72)`;
-  ctx.stroke();
-}
-
-function drawHeroTracks(ctx, width, height, dpr, time, compact) {
-  const tracks = compact ? heroTrackSeeds.slice(0, 4) : heroTrackSeeds;
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  ctx.lineWidth = 0.75 * dpr;
-  ctx.font = `${6.5 * dpr}px Consolas, monospace`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-
-  tracks.forEach((track) => {
-    const progress = reducedMotion ? track.phase : (track.phase + time * track.speed) % 1;
-    const trailStart = Math.max(0, progress - 0.2);
-    const segments = 13;
-
-    for (let index = 1; index <= segments; index += 1) {
-      const startProgress = trailStart + ((index - 1) / segments) * (progress - trailStart);
-      const endProgress = trailStart + (index / segments) * (progress - trailStart);
-      const start = heroQuadraticPoint(track, startProgress, width, height, time);
-      const end = heroQuadraticPoint(track, endProgress, width, height, time);
-      ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
-      ctx.strokeStyle = `rgba(${track.color},${0.015 + (index / segments) * 0.19})`;
-      ctx.stroke();
-    }
-
-    const current = heroQuadraticPoint(track, progress, width, height, time);
-    drawHeroCornerMarker(ctx, current.x, current.y, dpr, track.color);
-    ctx.beginPath();
-    ctx.arc(current.x, current.y, 1.35 * dpr, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(${track.color},0.9)`;
-    ctx.fill();
-    ctx.fillStyle = `rgba(${track.color},0.52)`;
-    ctx.fillText(track.id, current.x + 8.5 * dpr, current.y - 0.5 * dpr);
-  });
-  ctx.restore();
+  const pixels = Math.round(300 * dpr);
+  if (heroReticle.height !== pixels || heroReticle.width !== pixels) {
+    heroReticle.width = heroReticle.height = pixels;
+    drawHeroSampler(heroReticle.getContext("2d"), pixels / 2, pixels / 2, pixels / 300);
+  }
+  if (heroReticle.hidden) heroReticle.hidden = false;
+  heroReticle.style.transform = `translate3d(${x - 150}px,${y - 150}px,0)`;
+  heroReticle.style.opacity = opacity;
 }
 
 function drawHeroSampler(ctx, pointerX, pointerY, dpr) {
-  const presence = heroPointerPresence;
-  if (presence < 0.025) return;
   const glowRadius = 150 * dpr;
   const glow = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, glowRadius);
-  glow.addColorStop(0, `rgba(200,255,55,${0.055 * presence})`);
-  glow.addColorStop(0.35, `rgba(78,126,255,${0.032 * presence})`);
+  glow.addColorStop(0, "rgba(200,255,55,0.055)");
+  glow.addColorStop(0.35, "rgba(78,126,255,0.032)");
   glow.addColorStop(1, "rgba(10,10,10,0)");
 
   ctx.save();
@@ -2748,7 +2622,7 @@ function drawHeroSampler(ctx, pointerX, pointerY, dpr) {
   ctx.fillStyle = glow;
   ctx.fillRect(pointerX - glowRadius, pointerY - glowRadius, glowRadius * 2, glowRadius * 2);
   ctx.lineWidth = 0.75 * dpr;
-  ctx.strokeStyle = `rgba(200,255,55,${0.27 * presence})`;
+  ctx.strokeStyle = "rgba(200,255,55,0.6)";
   ctx.beginPath();
   ctx.arc(pointerX, pointerY, 34 * dpr, -0.82, 0.72);
   ctx.moveTo(
@@ -2759,32 +2633,25 @@ function drawHeroSampler(ctx, pointerX, pointerY, dpr) {
   ctx.stroke();
 
   // Encode the gaps in the path instead of relying on native dashed arc strokes.
-  // Reuse it while the pixel ratio is unchanged; pointer movement only translates it.
-  if (!heroSamplerRingPath || heroSamplerRingDpr !== dpr) {
-    const radius = 52 * dpr;
-    const circumference = Math.PI * 2 * radius;
-    const dash = 2 * dpr;
-    const gap = 7 * dpr;
-    const path = new Path2D();
-    for (let distance = 0; distance < circumference; distance += dash + gap) {
-      const startAngle = distance / radius;
-      const endAngle = Math.min(distance + dash, circumference) / radius;
-      path.moveTo(radius * Math.cos(startAngle), radius * Math.sin(startAngle));
-      path.arc(0, 0, radius, startAngle, endAngle);
-    }
-    heroSamplerRingPath = path;
-    heroSamplerRingDpr = dpr;
+  const radius = 52 * dpr;
+  const circumference = Math.PI * 2 * radius;
+  const path = new Path2D();
+  for (let distance = 0; distance < circumference; distance += 9 * dpr) {
+    const startAngle = distance / radius;
+    const endAngle = Math.min(distance + 2 * dpr, circumference) / radius;
+    path.moveTo(radius * Math.cos(startAngle), radius * Math.sin(startAngle));
+    path.arc(0, 0, radius, startAngle, endAngle);
   }
 
   ctx.save();
   ctx.translate(pointerX, pointerY);
-  ctx.strokeStyle = `rgba(244,243,238,${0.13 * presence})`;
-  ctx.stroke(heroSamplerRingPath);
+  ctx.strokeStyle = "rgba(244,243,238,0.4)";
+  ctx.stroke(path);
   ctx.restore();
 
   const tickInner = 40 * dpr;
   const tickOuter = 47 * dpr;
-  ctx.strokeStyle = `rgba(200,255,55,${0.34 * presence})`;
+  ctx.strokeStyle = "rgba(200,255,55,0.72)";
   ctx.beginPath();
   ctx.moveTo(pointerX - tickOuter, pointerY);
   ctx.lineTo(pointerX - tickInner, pointerY);
@@ -2798,55 +2665,156 @@ function drawHeroSampler(ctx, pointerX, pointerY, dpr) {
   ctx.restore();
 }
 
-function drawHero(time) {
-  const ctx = heroCanvas.getContext("2d");
-  const { width, height, dpr } = fitCanvas(heroCanvas);
-  const compact = width / dpr < 720;
-  const elapsed = reducedMotion ? 0 : time * 0.001;
-  const idleX = 0.74 + Math.sin(elapsed * 0.055) * 0.012;
-  const idleY = 0.38 + Math.cos(elapsed * 0.05) * 0.01;
-  const targetX = heroPointerInside ? heroPointer.x : idleX;
-  const targetY = heroPointerInside ? heroPointer.y : idleY;
-  const smoothing = reducedMotion ? 1 : 0.075;
-  heroPointerSmooth.x += (targetX - heroPointerSmooth.x) * smoothing;
-  heroPointerSmooth.y += (targetY - heroPointerSmooth.y) * smoothing;
-  const pointerTarget = heroPrecisionPointer && heroPointerInside ? 1 : compact ? 0.08 : 0.16;
-  heroPointerPresence += (pointerTarget - heroPointerPresence) * (reducedMotion ? 1 : 0.065);
+const heroBrand = document.querySelector(".brand");
+const homeLabel = heroBrand.getAttribute("aria-label");
+const previewHero = import.meta.env.DEV ? new URLSearchParams(location.search).get("hero") : null;
+let heroIndex = heroes.findIndex(scene => scene.id === previewHero);
+if (heroIndex < 0) heroIndex = scheduledHeroIndex();
+let currentHero;
+let pendingHero = 0;
+let finishFade;
 
+function removeHeroCanvas(canvas, gpu) {
+  canvas.remove();
+  if (gpu) canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+}
+
+async function selectHero(index) {
+  const request = ++pendingHero;
+  const { id, load } = heroes[index];
+  if (currentHero?.id === id) return;
+  let scene;
+  try {
+    scene = await load();
+  } catch (error) {
+    if (request !== pendingHero) return;
+    console.warn("Could not load hero:", id, error);
+    if (currentHero) heroIndex = currentHero.index;
+    return;
+  }
+  if (request !== pendingHero) return;
+
+  finishFade?.();
+  const previous = currentHero;
+  const outgoing = heroCanvas;
+  if (previous) {
+    // Each canvas can have only one context type. Leave the outgoing frame
+    // in place until the next scene has drawn, without running two loops.
+    heroCanvas = outgoing.cloneNode(false);
+    outgoing.removeAttribute("id");
+    outgoing.after(heroCanvas);
+  }
+  currentHero = { index, id, scene, elapsed: 0 };
+  heroCanvas.dataset.hero = id;
+  drawHero(performance.now());
+  requestAmbientRender();
+
+  if (!previous) return;
+  if (reducedMotion) {
+    removeHeroCanvas(outgoing, previous.gpu);
+    return;
+  }
+  const timing = { duration: 260, easing: "ease-in-out" };
+  const fadeOut = outgoing.animate({ opacity: [1, 0] }, timing);
+  const fadeIn = heroCanvas.animate({ opacity: [0, 1] }, timing);
+  finishFade = () => {
+    fadeOut.onfinish = null;
+    fadeOut.cancel();
+    fadeIn.cancel();
+    removeHeroCanvas(outgoing, previous.gpu);
+    finishFade = null;
+  };
+  fadeOut.onfinish = finishFade;
+}
+
+heroBrand.addEventListener("click", event => {
+  if (window.scrollY > 1 || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  heroIndex = (heroIndex + 1) % heroes.length;
+  selectHero(heroIndex);
+});
+
+function fallbackToCanvas(event) {
+  if (event && event.target !== heroCanvas) return;
+  const replacement = heroCanvas.cloneNode(false);
+  heroCanvas.replaceWith(replacement);
+  heroCanvas = replacement;
+  currentHero.gpu = null;
+  requestAmbientRender();
+}
+
+function drawHero(time) {
+  if (!currentHero) return;
+  const { scene, id } = currentHero;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = hero.clientWidth;
+  const height = hero.clientHeight;
+  const { offsetWidth: w, offsetHeight: h, offsetLeft: x, offsetTop: y } = heroField;
+  const spaceAboveCopy = w > width * 0.6 ? heroCopy.offsetTop - y : h;
+  const frame = heroFrame(id, w, h, width, spaceAboveCopy);
+  const centreX = x + w * 0.5 + (frame.offsetX ?? 0);
+  const centreY = y + h * 0.5 + (frame.offsetY ?? 0);
+  const { size } = frame;
+  if (!size || !h) return;
+  const left = Math.max(0, Math.floor(centreX - frame.left));
+  const right = Math.min(width, Math.ceil(centreX + frame.right));
+  const top = Math.max(0, Math.floor(centreY - frame.top));
+  const bottom = Math.min(height, Math.ceil(centreY + frame.bottom));
+  const pixelsX = Math.round((right - left) * dpr);
+  const pixelsY = Math.round((bottom - top) * dpr);
+  if (heroCanvas.width !== pixelsX || heroCanvas.height !== pixelsY) {
+    heroCanvas.width = pixelsX;
+    heroCanvas.height = pixelsY;
+  }
+  const bounds = `inset:${top}px auto auto ${left}px;width:${right - left}px;height:${bottom - top}px`;
+  if (currentHero.bounds !== bounds) {
+    heroCanvas.style.cssText = bounds;
+    currentHero.bounds = bounds;
+  }
+  if (scene.createGPU && currentHero.gpu === undefined) {
+    try {
+      currentHero.gpu = scene.createGPU(heroCanvas);
+      if (currentHero.gpu) heroCanvas.addEventListener("webglcontextlost", fallbackToCanvas, { once: true });
+    } catch (error) {
+      console.warn(id, "is using Canvas 2D", error);
+      fallbackToCanvas();
+    }
+  }
+  // The reticle fades where the pointer left.
+  const dt = Math.max(0, Math.min(50, time - lastHeroFrame));
+  lastHeroFrame = time;
+  const smoothing = reducedMotion || heroPointerPresence < 0.025 ? 1 : 1 - Math.exp(-dt / 76);
+  heroPointerSmooth.x += (heroPointer.x - heroPointerSmooth.x) * smoothing;
+  heroPointerSmooth.y += (heroPointer.y - heroPointerSmooth.y) * smoothing;
+  const pointerTarget = heroPointerInside ? 1 : 0;
+  heroPointerPresence += (pointerTarget - heroPointerPresence) * (reducedMotion ? 1 : 1 - Math.exp(-dt / 125));
   const pointerX = heroPointerSmooth.x * width;
   const pointerY = heroPointerSmooth.y * height;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = "#07090a";
-  ctx.fillRect(0, 0, width, height);
-
-  const coolGlow = ctx.createRadialGradient(width * 0.8, height * 0.25, 0, width * 0.8, height * 0.25, width * 0.64);
-  coolGlow.addColorStop(0, "rgba(24,71,215,0.115)");
-  coolGlow.addColorStop(0.46, "rgba(16,37,78,0.04)");
-  coolGlow.addColorStop(1, "rgba(7,9,10,0)");
-  ctx.fillStyle = coolGlow;
-  ctx.fillRect(0, 0, width, height);
-
-  const contourGlow = ctx.createRadialGradient(width * 0.78, height * 0.4, 0, width * 0.78, height * 0.4, width * 0.38);
-  contourGlow.addColorStop(0, "rgba(200,255,55,0.035)");
-  contourGlow.addColorStop(1, "rgba(7,9,10,0)");
-  ctx.fillStyle = contourGlow;
-  ctx.fillRect(0, 0, width, height);
-
-  if (!reducedMotion) {
-    const scanX = (((elapsed * 0.018) % 1.28) - 0.14) * width;
-    const scanWidth = 90 * dpr;
-    const scan = ctx.createLinearGradient(scanX - scanWidth, 0, scanX + scanWidth, 0);
-    scan.addColorStop(0, "rgba(78,126,255,0)");
-    scan.addColorStop(0.5, "rgba(78,126,255,0.025)");
-    scan.addColorStop(1, "rgba(78,126,255,0)");
-    ctx.fillStyle = scan;
-    ctx.fillRect(scanX - scanWidth, 0, scanWidth * 2, height);
+  const seconds = reducedMotion ? 0 : dt / 1000;
+  const originX = centreX - left, originY = centreY - top;
+  if (scene.createGPU) {
+    const dx = pointerX - centreX, dy = pointerY - centreY;
+    if (id === "flow-gpu") {
+      scene.drawField(heroCanvas, size, frame.height, dx, dy, heroPointerInside, seconds,
+        originX, originY, dpr, currentHero.gpu);
+    } else {
+      scene.drawField(heroCanvas, size, dx, dy, heroPointerInside, seconds,
+        originX, originY, dpr, currentHero.gpu, frame.spread);
+    }
+  } else {
+    // These scenes smooth their own pointer in normalised scene coordinates.
+    const dx = (heroPointer.x * width - centreX) / size;
+    const dy = (heroPointer.y * height - centreY) / size;
+    const ctx = heroCanvas.getContext("2d");
+    ctx.clearRect(0, 0, heroCanvas.width, heroCanvas.height);
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.translate(originX, originY);
+    currentHero.elapsed += seconds;
+    scene.drawField(ctx, size, currentHero.elapsed, dx, dy, dpr, heroPointerInside, seconds);
+    ctx.restore();
   }
-
-  drawHeroReconstructionPlane(ctx, width, height, dpr, elapsed);
-  drawHeroContours(ctx, width, height, dpr, elapsed, pointerX, pointerY, compact);
-  drawHeroTracks(ctx, width, height, dpr, elapsed, compact);
-  drawHeroSampler(ctx, pointerX, pointerY, dpr);
+  positionReticle(pointerX, pointerY, dpr);
 }
 
 function drawProjectScene(time) {
@@ -3090,10 +3058,31 @@ function pointerPosition(event, element) {
   };
 }
 
+const londonTime = document.querySelector("#london-time");
+const londonClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", hour: "2-digit", minute: "2-digit",
+});
+let clockTimer;
+function updateClock() {
+  clearTimeout(clockTimer);
+  if (document.hidden) return;
+  const now = new Date();
+  londonTime.dateTime = now.toISOString();
+  londonTime.textContent = londonClock.format(now);
+  clockTimer = setTimeout(updateClock, 60000 - now.getTime() % 60000);
+}
+updateClock();
+document.addEventListener("visibilitychange", updateClock);
+
 const scrollProgress = document.querySelector("#scroll-progress");
 
 function updateHeader(scrollY = window.scrollY, scrollable = document.documentElement.scrollHeight - window.innerHeight) {
   header.classList.toggle("is-scrolled", scrollY > 24);
+  const label = scrollY <= 1 ? "Show next hero" : homeLabel;
+  if (heroBrand.getAttribute("aria-label") !== label) {
+    heroBrand.setAttribute("aria-label", label);
+    heroBrand.title = label;
+  }
 
   if (scrollProgress) {
     const ratio = scrollable > 0 ? scrollY / scrollable : 0;
@@ -3111,16 +3100,22 @@ function queueViewportUpdate(flags = 1) {
     const scrollY = window.scrollY;
     const scrollable = document.documentElement.scrollHeight - window.innerHeight;
     const marker = Math.min(180, Math.max(96, window.innerHeight * 0.22));
-    const activeSection = activeNavSections.find((section) => {
+    // A short final section can't reach the usual marker, even at full scroll.
+    const atEnd = scrollable > 0 && scrollY >= scrollable - 2;
+    const activeSection = atEnd ? activeNavSections.at(-1) : activeNavSections.find((section) => {
       const bounds = section.getBoundingClientRect();
       return bounds.top <= marker && bounds.bottom > marker;
     });
 
     // Read section geometry before changing the header or active link styles.
     updateHeader(scrollY, scrollable);
-    activeNavLinks.forEach((link) =>
-      link.classList.toggle("is-active", link.dataset.nav === activeSection?.id),
-    );
+    activeNavLinks.forEach((link) => {
+      const active = link.dataset.nav === activeSection?.id;
+      if (link.classList.contains("is-active") === active) return;
+      link.classList.toggle("is-active", active);
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
     if (pending & 1) suspendWormLensForScroll();
     if (pending & 2) {
       invalidateWormLensGeometry(80);
@@ -3172,18 +3167,14 @@ function initActiveNav() {
   queueViewportUpdate(0);
 }
 
-const finePointer =
-  window.matchMedia && window.matchMedia("(any-hover: hover) and (any-pointer: fine)").matches;
-
-heroPrecisionPointer = finePointer;
-
 function initMagnetic() {
   if (reducedMotion) return;
   document.querySelectorAll("[data-magnetic]").forEach((element) => {
     const isBrand = element.classList.contains("brand");
     const isContactMail = element.classList.contains("contact-mail");
-    const horizontalStrength = isBrand ? 0.25 : isContactMail ? 0.08 : 0.34;
-    const verticalStrength = isBrand ? 0.25 : isContactMail ? 0.22 : 0.34;
+    const strength = Number(element.dataset.magnetic) || (isBrand ? 0.25 : 0.34);
+    const horizontalStrength = isContactMail ? 0.08 : strength;
+    const verticalStrength = isContactMail ? 0.22 : strength;
     let origin = null;
     element.addEventListener("pointerenter", (event) => {
       if (event.pointerType === "touch") return;
@@ -3318,6 +3309,7 @@ const heroPainted = new Promise((resolve) => {
   if (document.body.classList.contains("is-loaded")) afterPaint();
   else window.addEventListener("portfolio:hero-ready", afterPaint, { once: true });
 });
+selectHero(heroIndex);
 heroPainted.then(requestAmbientRender);
 // Do not let the dynamically loaded annotation script extend the initial
 // document's load event. Neither model bytes nor demo data gate the hero.
@@ -3403,7 +3395,7 @@ if ("onscrollend" in window) {
 }
 window.addEventListener("popstate", () => {
   const index = projectIndexFromHash();
-  setActiveProject(index >= 0 ? index : 0);
+  if (index >= 0) setActiveProject(index);
 });
 window.addEventListener("resize", () => queueViewportUpdate(2));
 window.addEventListener("pageshow", () => {
@@ -3426,20 +3418,26 @@ document.fonts?.ready.then(() => {
   queueViewportUpdate(2);
 });
 
-hero.addEventListener("pointerenter", (event) => {
-  if (event.pointerType === "touch") return;
-  heroPrecisionPointer = true;
+function trackHeroPointer(event) {
+  if (!event.isPrimary || reducedMotion) return;
+  // Allow horizontal touch exploration only over the artwork. Vertical
+  // scrolling and pinch zoom are handled natively and cancel this gesture.
+  const touch = event.pointerType === "touch";
+  if (touch && event.target !== heroField) return;
+  heroPrecisionPointer = !touch;
   heroPointerInside = true;
-});
-hero.addEventListener("pointermove", (event) => {
-  if (event.pointerType === "touch") return;
-  heroPrecisionPointer = true;
-  heroPointerInside = true;
-  heroPointer = pointerPosition(event, heroCanvas);
-});
-hero.addEventListener("pointerleave", () => {
+  heroPointer = pointerPosition(event, hero);
+}
+hero.addEventListener("pointerdown", trackHeroPointer);
+hero.addEventListener("pointermove", trackHeroPointer);
+function releaseHeroPointer(event) {
+  if (!event.isPrimary) return;
+  if (event.type === "pointerup" && event.pointerType !== "touch") return;
   heroPointerInside = false;
-});
+}
+hero.addEventListener("pointerup", releaseHeroPointer);
+hero.addEventListener("pointercancel", releaseHeroPointer);
+hero.addEventListener("pointerleave", releaseHeroPointer);
 
 projectCanvas.addEventListener("pointermove", (event) => {
   stagePointer = pointerPosition(event, projectCanvas);

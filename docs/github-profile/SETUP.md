@@ -10,7 +10,7 @@ The animated heading and coloured buttons appear when the README is saved. The c
 
 The README uses a blue animated heading, blue Portfolio button, purple LinkedIn button, charcoal technology badges, green contribution cells and a purple snake. Light and dark snake variants follow the reader's colour preference.
 
-The introduction reads "I build software." and "Matrix multiplications, everywhere." The animated heading features C++, Python, Kotlin and TypeScript. Language badges also include Java, JavaScript and SQL. The 25 technology badges are grouped into four sections: Languages, Machine learning & computer vision, Applications & infrastructure, and AI tools. CUDA appears under Machine learning & computer vision, with the green NVIDIA logo. Applications & infrastructure combines the former Applications and Cloud & development tools groups. The expandable list includes the more specialised tools from the supplied CV.
+The introduction reads "I build software." and "Matrix multiplications, everywhere." The animated heading features C++, Python, Kotlin and TypeScript. Language badges also include Java, JavaScript and SQL. The 26 technology badges are grouped into four sections: Languages, Machine learning & computer vision, Applications & infrastructure, and AI tools. CUDA appears under Machine learning & computer vision, with the green NVIDIA logo. Applications & infrastructure combines the former Applications and Cloud & development tools groups, including Three.js alongside React and Node.js. The expandable list includes the more specialised tools from the supplied CV.
 
 Copy the README, badge assets and workflow above. This draft is stored within the portfolio workspace for convenience; publishing it belongs in the profile repository.
 
