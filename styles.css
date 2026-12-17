@@ -499,6 +499,11 @@ button {
     min-height: min(52svh, clamp(15rem, 56vw, 24rem));
   }
 
+  /* Taper the long circuit paths before the navigation and job title. */
+  .hero-canvas[data-hero="connectome"] {
+    mask-image: linear-gradient(transparent, black 8%, black 92%, transparent);
+  }
+
   .hero-copy {
     grid-area: 2 / 1;
     padding-block: 0.5rem clamp(2rem, 4.5svh, 3.5rem);
