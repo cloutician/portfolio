@@ -312,6 +312,7 @@ let heroPointerInside = false;
 let heroPointerPresence = 0;
 let heroPrecisionPointer = false;
 let heroIsVisible = true;
+let heroFieldInView = true;
 let projectIsVisible = true;
 let ambientAnimationFrame = 0;
 let viewportUpdateFrame = 0;
@@ -680,6 +681,37 @@ function prepareWormTransitionLayers(...layers) {
 }
 
 const wormRoiMotions = new WeakMap();
+const portraitRoi = window.matchMedia(
+  "(any-pointer: coarse) and (orientation: portrait) and (min-width: 681px) and (max-width: 1100px)",
+);
+const roiTiming = {
+  duration: 750,
+  direction: "alternate",
+  easing: "cubic-bezier(0.16, 0.04, 0.84, 0.96)",
+  iterations: Infinity,
+};
+
+const roiTransforms = [
+  { transform: "translate(0, 0)", opacity: 0.72 },
+  { transform: "translate(var(--lock-x, 0px), var(--lock-y, 0px))", opacity: 1 },
+];
+// Animate a style input in portrait so WebKit keeps updating the corners
+// after the swipe layer disappears. Transforms still give sub-pixel motion.
+const roiPulse = [{ "--roi-pulse": "0" }, { "--roi-pulse": "1" }];
+let roiFrames = roiTransforms;
+
+function updateRoiLayout() {
+  const directPaint = !reducedMotion && portraitRoi.matches && !!window.CSS?.registerProperty;
+  projectStage.classList.toggle("roi-direct-paint", directPaint);
+  roiFrames = directPaint ? roiPulse : roiTransforms;
+  // Keep both the outgoing and incoming corners on the same timeline.
+  for (const corner of projectStage.querySelectorAll(".roi-target > i")) {
+    wormRoiMotions.get(corner)?.effect.setKeyframes(roiFrames);
+  }
+}
+
+updateRoiLayout();
+portraitRoi.addEventListener("change", updateRoiLayout);
 
 function syncWormRoiMotion() {
   if (reducedMotion) return;
@@ -692,17 +724,7 @@ function syncWormRoiMotion() {
     }
     if (!corner.animate || motion?.playState === "running") continue;
     if (!motion || motion.playState === "idle") {
-      // Ease each leg lightly. Easing the entire loop left the outer turn
-      // almost stationary and made the inner turn abruptly reverse.
-      motion = corner.animate([
-        { transform: "translate(0, 0)", opacity: 0.72 },
-        { transform: "translate(var(--lock-x, 0px), var(--lock-y, 0px))", opacity: 1 },
-      ], {
-        duration: 750,
-        direction: "alternate",
-        easing: "cubic-bezier(0.16, 0.04, 0.84, 0.96)",
-        iterations: Infinity,
-      });
+      motion = corner.animate(roiFrames, roiTiming);
       motion.id = "worm-roi-motion";
       wormRoiMotions.set(corner, motion);
     }
@@ -3023,12 +3045,16 @@ function drawReplay() {
 function animate(time) {
   ambientAnimationFrame = 0;
   if (document.hidden) return;
-  if (heroIsVisible || reducedMotion) drawHero(time);
+  // In portrait the footer of the intro can remain visible long after its
+  // artwork has left the screen. Keep the pointer usable over that footer.
+  const drawIntro = heroIsVisible && (heroFieldInView ||
+    (heroPrecisionPointer && (heroPointerInside || heroPointerPresence >= 0.025)));
+  if (drawIntro || reducedMotion) drawHero(time);
   if (projectIsVisible) {
     drawProjectScene(time);
     drawReplay();
   }
-  if (!reducedMotion && (heroIsVisible
+  if (!reducedMotion && (drawIntro
       || (projectIsVisible && (!projectCanvas.hidden || (replayStage && !replayStage.closest("[hidden]")))))) {
     requestAmbientRender();
   }
@@ -3364,13 +3390,18 @@ heroPainted.then(() => {
 
 if ("IntersectionObserver" in window) {
   const heroVisibilityObserver = new IntersectionObserver(
-    ([entry]) => {
-      heroIsVisible = entry.isIntersecting;
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.target === hero) heroIsVisible = entry.isIntersecting;
+        if (entry.target === heroField) heroFieldInView = entry.isIntersecting;
+      }
       if (heroIsVisible) requestAmbientRender();
     },
-    { rootMargin: "0px" },
+    // Allow for traces and glow that extend below the interaction field.
+    { rootMargin: "96px 0px 0px" },
   );
   heroVisibilityObserver.observe(hero);
+  heroVisibilityObserver.observe(heroField);
 
   const projectVisibilityObserver = new IntersectionObserver((entries) => {
     // A fast scroll can queue both an exit and re-entry before delivery.
@@ -3418,6 +3449,7 @@ function trackHeroPointer(event) {
   heroPrecisionPointer = !touch;
   heroPointerInside = true;
   heroPointer = pointerPosition(event, hero);
+  if (!heroFieldInView && heroPrecisionPointer) requestAmbientRender();
 }
 hero.addEventListener("pointerdown", trackHeroPointer);
 hero.addEventListener("pointermove", trackHeroPointer);

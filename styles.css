@@ -2336,6 +2336,7 @@ button {
 
 .roi-target {
   --roi-corner-stroke: 2px;
+  --roi-glow: drop-shadow(0 0 8px rgba(200, 255, 55, 0.32));
   position: absolute;
   left: var(--roi-left);
   top: var(--roi-top);
@@ -2343,7 +2344,7 @@ button {
   height: var(--roi-height);
   color: var(--lime);
   cursor: zoom-in;
-  filter: drop-shadow(0 0 8px rgba(200, 255, 55, 0.32));
+  filter: var(--roi-glow);
 }
 
 .worm-stage[data-worm-id="1201"] .roi-target {
@@ -2379,6 +2380,29 @@ button {
   border-color: currentColor;
   border-style: solid;
   will-change: transform, opacity;
+}
+
+@property --roi-pulse {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Avoid caching the moving corners together as one filtered image in WebKit. */
+.roi-direct-paint .roi-target {
+  filter: none;
+}
+
+.roi-direct-paint .roi-target > i {
+  transform: translate(calc(var(--roi-pulse) * var(--lock-x)), calc(var(--roi-pulse) * var(--lock-y)));
+  opacity: calc(0.72 + 0.28 * var(--roi-pulse));
+}
+
+.roi-direct-paint .roi-target > i,
+.roi-direct-paint .roi-target::before,
+.roi-direct-paint .roi-target::after,
+.roi-direct-paint .roi-readout {
+  filter: var(--roi-glow);
 }
 
 .roi-target > i:nth-child(1) {
@@ -2881,7 +2905,7 @@ button {
 }
 
 .worm-swipe-track .roi-target {
-  filter: none;
+  --roi-glow: none;
 }
 
 .worm-swipe-track.is-preparing-next > .is-swipe-outgoing,
@@ -3601,6 +3625,12 @@ button {
     position: relative;
     top: auto;
     grid-row: 1;
+  }
+
+  /* The stacked preview has no transformed parent. Isolate the glowing
+     target so its moving corners don't repaint the full worm photograph. */
+  .roi-target {
+    transform: translateZ(0);
   }
 }
 
