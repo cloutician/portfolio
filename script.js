@@ -679,44 +679,37 @@ function prepareWormTransitionLayers(...layers) {
   );
 }
 
-function createWormRoiAnimation(corner, currentTime = 0) {
-  if (!corner.animate || reducedMotion) return null;
+const wormRoiMotions = new WeakMap();
 
-  const animation = corner.animate(
-    [
-      { transform: "translate(0, 0)", opacity: 0.72 },
-      // Keep responsive lengths live without restarting the shared cue phase.
-      { transform: "translate(var(--lock-x, 0px), var(--lock-y, 0px))", opacity: 1, offset: 0.5 },
-      { transform: "translate(0, 0)", opacity: 0.72 },
-    ],
-    {
-      duration: 1500,
-      easing: "cubic-bezier(0.45, 0, 0.55, 1)",
-      iterations: Infinity,
-    },
-  );
-
-  animation.id = "worm-roi-motion";
-  animation.currentTime = currentTime;
-  animation.play();
-  return animation;
-}
-
-function startWormRoiMotion(stage, currentTimes = []) {
-  return [...stage.querySelectorAll(".roi-target > i")].map((corner, index) => {
-    const existing = corner.getAnimations?.().find((animation) => animation.id === "worm-roi-motion");
-    if (existing) {
-      existing.play();
-      return existing;
+function syncWormRoiMotion() {
+  if (reducedMotion) return;
+  const visible = projectIsVisible && !document.hidden && !wormStage.hidden;
+  for (const corner of projectStage.querySelectorAll(".roi-target > i")) {
+    let motion = wormRoiMotions.get(corner);
+    if (!visible) {
+      if (motion?.playState === "running") motion.pause();
+      continue;
     }
-    return createWormRoiAnimation(corner, currentTimes[index] ?? 0);
-  });
-}
-
-function synchronizeWormRoiMotion(sourceStage, clonedStage) {
-  const sourceAnimations = startWormRoiMotion(sourceStage);
-  const currentTimes = sourceAnimations.map((animation) => animation?.currentTime ?? 0);
-  startWormRoiMotion(clonedStage, currentTimes);
+    if (!corner.animate || motion?.playState === "running") continue;
+    if (!motion || motion.playState === "idle") {
+      // Ease each leg lightly. Easing the entire loop left the outer turn
+      // almost stationary and made the inner turn abruptly reverse.
+      motion = corner.animate([
+        { transform: "translate(0, 0)", opacity: 0.72 },
+        { transform: "translate(var(--lock-x, 0px), var(--lock-y, 0px))", opacity: 1 },
+      ], {
+        duration: 750,
+        direction: "alternate",
+        easing: "cubic-bezier(0.16, 0.04, 0.84, 0.96)",
+        iterations: Infinity,
+      });
+      motion.id = "worm-roi-motion";
+      wormRoiMotions.set(corner, motion);
+    }
+    // A common document time keeps both stages in phase, even when the
+    // incoming stage is first painted a frame later or the tab was hidden.
+    motion.startTime = 0;
+  }
 }
 
 function waitForWormTrack(track) {
@@ -931,7 +924,7 @@ async function applyWormImage(index, direction) {
     track.append(outgoingStage, incomingStage);
 
     prepareIncomingWormStage(incomingStage, nextIndex);
-    synchronizeWormRoiMotion(outgoingStage, incomingStage);
+    syncWormRoiMotion();
     const lensPreparation = prepareWormLensStagesForWebGL([outgoingStage, incomingStage]);
     await Promise.all([
       prepareWormTransitionLayers(outgoingStage, incomingStage),
@@ -1438,11 +1431,7 @@ function syncProjectActivity() {
     }
     requestWormLensRender();
   }
-  projectStage.getAnimations({ subtree: true }).forEach((animation) => {
-    if (animation.id !== "worm-roi-motion") return;
-    if (visible) animation.play();
-    else animation.pause();
-  });
+  syncWormRoiMotion();
   requestAmbientRender();
 }
 
@@ -1912,6 +1901,7 @@ function setActiveProject(index, { userInitiated = false, updateHistory = false 
     stageVideo.pause();
     stageVideo.hidden = true;
     wormStage.hidden = false;
+    syncWormRoiMotion();
     wormSequenceNav.hidden = false;
     resetWormView();
     if (userInitiated) ensureWormReady().catch((error) => console.warn(error));
@@ -1921,6 +1911,7 @@ function setActiveProject(index, { userInitiated = false, updateHistory = false 
 
   resetWormView();
   wormStage.hidden = true;
+  syncWormRoiMotion();
   wormSequenceNav.hidden = true;
   wormReset.hidden = true;
 
@@ -3297,7 +3288,6 @@ renderProjects();
 attachProjectInteractions();
 const initialProjectIndex = projectIndexFromHash();
 setActiveProject(initialProjectIndex >= 0 ? initialProjectIndex : 0);
-startWormRoiMotion(wormStage);
 updateHeader();
 initScrollReveal();
 initActiveNav();
@@ -3382,8 +3372,9 @@ if ("IntersectionObserver" in window) {
   );
   heroVisibilityObserver.observe(hero);
 
-  const projectVisibilityObserver = new IntersectionObserver(([entry]) => {
-    projectIsVisible = entry.isIntersecting;
+  const projectVisibilityObserver = new IntersectionObserver((entries) => {
+    // A fast scroll can queue both an exit and re-entry before delivery.
+    projectIsVisible = entries[entries.length - 1].isIntersecting;
     syncProjectActivity();
   });
   projectVisibilityObserver.observe(projectStage);
